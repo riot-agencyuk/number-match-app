@@ -928,7 +928,7 @@
           : CH(cfg.chapter).name + ' stamped!';
       }
     }
-    save(); if (earned) award(earned);
+    save(); if (earned) award(earned); levelEnded();
     checkAwards(stamped ? 2200 : 900);
     const goalOk = cfg.endless ? '' : '<p class="goalok">🎯 Goal reached: ' + goalList(cfg).map(x => x.s.replace(/^./, c => c.toLowerCase())).join(' and ') + '!' +
       (stars < 3 ? '<br><small>For ' + (stars === 2 ? '3 stars' : 'more stars') + ', ' + (b.addsLeft >= Math.ceil(cfg.adds / 2) ? 'finish with more time on the clock' : 'win with ' + plural(Math.ceil(cfg.adds / 2), 'extra row') + ' unused') + '.</small>' : '') + '</p>';
@@ -942,8 +942,8 @@
     setTimeout(() => {
       modal('<h2>' + title + '</h2><div class="stars">' + starStr(stars) + '</div>' + goalOk + streakMsg + stats +
         '<div class="row"><button class="btn alt" id="again">Replay</button>' + (next ? '<button class="btn" id="next">Next</button>' : '<button class="btn" id="done">Done</button>') + '</div>');
-      $('#again').onclick = () => startGame(cfg);
-      if (next) $('#next').onclick = () => openLevel(T.levelConfig(next[0], next[1])); else $('#done').onclick = G.back;
+      $('#again').onclick = afterLevel(() => startGame(cfg));
+      if (next) $('#next').onclick = afterLevel(() => openLevel(T.levelConfig(next[0], next[1]))); else $('#done').onclick = afterLevel(G.back);
     }, 450);
   }
 
@@ -952,11 +952,12 @@
     G.over = true; hud(); clearSave(G.cfg.id); beep(220, .3, 'sawtooth', .05); buzz('lose');
     const back = G.back, cfg = G.cfg;
     if (!cfg.daily) { S.fails = S.fails || {}; S.fails[cfg.id] = (S.fails[cfg.id] || 0) + 1; save(); }
+    levelEnded();
     const f = (S.fails || {})[cfg.id] || 0;
     if (f % 2 === 1 && f < 4) why += ' Fail once more and you get +1 add rows.';
     setTimeout(() => {
       modal('<h2>So close!</h2><p>' + why + '</p><div class="row"><button class="btn alt" id="out">Leave</button><button class="btn" id="again">Try again</button></div>');
-      $('#again').onclick = () => startGame(cfg); $('#out').onclick = back;
+      $('#again').onclick = afterLevel(() => startGame(cfg)); $('#out').onclick = afterLevel(back);
     }, 400);
   }
 
@@ -964,9 +965,9 @@
     G.over = true; hud(); clearSave('endless');
     const s = G.b.score, rec = s > S.best; if (rec) { S.best = s; save(); }
     if (s >= 4) award(Math.floor(s / 4));
-    checkAwards(700);
+    levelEnded(); checkAwards(700);
     modal('<h2>' + (rec ? 'New best!' : 'Game over') + '</h2><p>Score ' + s + ' · best ' + S.best + (G.refills ? '<br>Reached stage ' + (G.refills + 1) : '') + '</p><div class="row"><button class="btn alt" id="out">Home</button><button class="btn" id="again">Play again</button></div>');
-    $('#out').onclick = home; $('#again').onclick = () => startGame(T.endlessConfig((Math.random() * 1e9) | 0));
+    $('#out').onclick = afterLevel(home); $('#again').onclick = afterLevel(() => startGame(T.endlessConfig((Math.random() * 1e9) | 0)));
   }
 
   // ---------- passport ----------
@@ -1039,7 +1040,7 @@
     $('#modal').classList.add('ceremony');
     stampSound(); setTimeout(() => buzz('stamp'), 620);
     $('#pass').onclick = () => { closeModal(); passport(); };
-    $('#next').onclick = () => openLevel(T.levelConfig(next[0], next[1]));
+    $('#next').onclick = afterLevel(() => openLevel(T.levelConfig(next[0], next[1])));
   }
   function bossCount() { return doneChapters().length; }
   function passport() {
@@ -1216,7 +1217,7 @@
   async function buyNoAds(redraw) {
     if (S.noAds) return shopInfo('Ads removed', 'Thanks for supporting Tenfold! Ads are switched off on this device.');
     const st = store();
-    if (!st) return shopInfo('Remove ads', isNative() ? 'The shop isn’t open in this test version yet. Ads only play when you choose to watch one for a hint or an extra row.' : 'Ads only play when you choose to watch one for a hint or an extra row. In the iPhone and Android apps, a one-off purchase will give you those rewards without watching ads.');
+    if (!st) return shopInfo('Remove ads', isNative() ? 'The shop isn’t open in this test version yet. A short ad plays between some levels, and you can choose to watch one for a hint or an extra row.' : 'In the iPhone and Android apps a short ad plays between some levels, and you can choose to watch one for a hint or an extra row. A one-off purchase there removes the ads between levels and gives you those rewards without watching.');
     try {
       const P = await st, off = await P.getOfferings(), pk = off.current && off.current.availablePackages[0];
       if (!pk) return shopInfo('Remove ads', 'The shop is unavailable right now. Please try again later.');
@@ -1235,13 +1236,18 @@
   }
 
   // ---------- rewarded ads ----------
-  // Ads only play when the player chooses to watch one for a hint. In the phone apps they come from
+  // Rewarded ads play when the player chooses to watch one for a hint or row; the phone apps also show a short
+  // full-screen ad between some levels (see INTER). In the phone apps they come from
   // Google AdMob. AD_TESTING = true swaps in Google's test ads (use while developing, never in a release build).
   // In a browser a short sample ad stands in. Players who bought Remove ads get the reward without the ad.
   const AD_LIMIT = 10;   // ad rewards per day (hints and extra rows together)
   const AD_TESTING = false;
   const AD_UNIT = AD_TESTING ? { android: 'ca-app-pub-3940256099942544/5224354917', ios: 'ca-app-pub-3940256099942544/1712485313' }
     : { android: 'ca-app-pub-4655660253477641/7738047185', ios: 'ca-app-pub-4655660253477641/3977610627' };
+  // Full-screen ads between levels (phone apps only). Left empty = switched off.
+  const INTER_UNIT = AD_TESTING ? { android: 'ca-app-pub-3940256099942544/1033173712', ios: 'ca-app-pub-3940256099942544/4411468910' }
+    : { android: '', ios: '' };
+  const INTER = { every: 2, grace: 6, gapMin: 2, afterVideoMin: 2 };   // every 2nd finished level, none in the first 6, 2+ min apart, not just after a video
   let adReady = null;
   // Runs once per launch in the phone apps, before any ad: Apple's tracking permission prompt (iOS),
   // then Google's consent form where the law needs one (UK/EEA), then the ads SDK starts.
@@ -1283,10 +1289,43 @@
       const r = await A.showRewardVideoAd();
       if (r && r.amount) got = true;
     } catch (e) { toast('Couldn’t load an ad right now. Try again later'); }
+    S.adVideoAt = Date.now(); save();
     if (h && h.remove) h.remove();
     veil.remove();
     if (got) done(); else if (onFail) onFail();
   }
+  // ---------- ads between levels ----------
+  // Counted when a level ends; shown (if due and loaded) when the player taps Next / Replay / Leave on the result,
+  // so it never interrupts a game. Never with Remove ads, never in the browser, never before the ad is ready.
+  let interState = 'idle';   // idle | loading | ready
+  const interApi = () => { const A = isNative() && !S.noAds && window.Capacitor.Plugins && window.Capacitor.Plugins.AdMob;
+    return A && INTER_UNIT[window.Capacitor.getPlatform() === 'ios' ? 'ios' : 'android'] ? A : null; };
+  function interDue() {
+    const I = S.inter || {}, now = Date.now();
+    return (I.ends || 0) >= INTER.grace && (I.since || 0) >= INTER.every &&
+      now - (I.at || 0) > INTER.gapMin * 60e3 && now - (S.adVideoAt || 0) > INTER.afterVideoMin * 60e3;
+  }
+  async function interLoad() {
+    const A = interApi(); if (!A || interState !== 'idle') return;
+    interState = 'loading';
+    try {
+      await adsConsent();
+      await A.prepareInterstitial({ adId: INTER_UNIT[window.Capacitor.getPlatform() === 'ios' ? 'ios' : 'android'], isTesting: AD_TESTING, npa: !S.adsPersonal });
+      interState = 'ready';
+    } catch (e) { interState = 'idle'; }
+  }
+  function levelEnded() {
+    const I = S.inter = S.inter || {}; I.ends = (I.ends || 0) + 1; I.since = (I.since || 0) + 1; save();
+    if (I.ends >= INTER.grace - 1 && I.since >= INTER.every - 1) interLoad();   // load one level early so it's ready in time
+  }
+  // Wrap a result-screen button: show the ad first when one is due, then carry on.
+  const afterLevel = fn => () => {
+    const A = interApi();
+    if (!A || interState !== 'ready' || !interDue()) return fn();
+    interState = 'idle'; closeModal();
+    const go = () => { S.inter.since = 0; S.inter.at = Date.now(); save(); fn(); };
+    A.showInterstitial().then(go, go);
+  };
   // Browser stand-in for a rewarded video: 5 seconds, skippable without the reward.
   function sampleAd(done, onFail) {
     const el = document.createElement('div'); el.className = 'adv'; el.id = 'adv';
@@ -1337,13 +1376,13 @@
     const draw = () => {
       app.innerHTML = '<div class="top"><button class="ib" id="back" aria-label="Back">←</button><h1>Privacy</h1></div>' +
         '<div class="setlist"><p class="pnote"><b>What Tenfold keeps.</b> Your progress, settings and rewards are saved only on this device. There’s no account and no analytics. ' +
-        'Ads only play when you choose to watch one for a hint or an extra row; in the phone apps they come from Google AdMob, which may use your device’s advertising ID (see the privacy policy). ' +
+        'In the phone apps a short ad plays between some levels, and you can choose to watch one for a hint or an extra row. These ads come from Google AdMob, which may use your device’s advertising ID (see the privacy policy). ' +
         'If you play from a shared link with a leaderboard, your weekly and monthly points are shown to the other players under your profile name. On iPhone, rankings use Apple Game Center: if you’re signed in, your points are sent to Apple and shown next to your Game Center name.</p></div>' +
         '<h2 class="sec">Your choices</h2><div class="setlist">' +
         '<button class="set" id="lbs">Show my points on the leaderboard <span>' + (S.lbOff ? 'Off' : 'On') + '</span></button>' +
         '<button class="set" id="pad">Personalised ads <span>' + (S.adsPersonal ? 'On' : 'Off') + '</span></button>' +
         (isNative() && S.adsPrivOpt ? '<button class="set" id="adc">Ad privacy choices <span>›</span></button>' : '') +
-        '<p class="pnote">Ads only play when you choose to watch one for a reward. Off means you only see ads that aren’t based on your activity.' +
+        '<p class="pnote">Off means you only see ads that aren’t based on your activity.' +
         (S.att === 'denied' ? ' You turned off tracking for this app, so ads can’t be personalised on this iPhone (change it in Settings › Privacy & Security › Tracking).' : '') + '</p></div>' +
         '<h2 class="sec">Your rights</h2><div class="setlist">' +
         '<button class="set" id="pol">Read the privacy policy <span>›</span></button>' +

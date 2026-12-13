@@ -54,7 +54,7 @@ PLAY YOUR WAY
 • Light and dark themes
 • No account needed. Your progress stays on your phone
 
-Ads only play when you choose to watch one, for example to get an extra hint.
+A short ad plays between some levels. You can also choose to watch one for an extra hint or row.
 ```
 
 ---
