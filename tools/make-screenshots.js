@@ -1,10 +1,12 @@
-// Makes the App Store screenshots in store/screenshots: node tools/make-screenshots.js
+// Makes the App Store and Google Play screenshots in store/screenshots: node tools/make-screenshots.js
 const { chromium } = require('playwright');
 const fs = require('fs');
 const RAW = require('os').tmpdir() + '/tenfold-raw/'; fs.mkdirSync(RAW, { recursive: true });
 const OUT = require('path').join(__dirname, '../store/screenshots/');
 const URL = 'file://' + require('path').join(__dirname, '../index.html');
-const DEV = { iphone: { w: 440, h: 956, s: 3 }, "iphone63": { w: 402, h: 874, s: 3 } };   // 6.9" iPhone 1320x2868, 6.3" iPhone 1206x2622
+// 6.9" iPhone 1320x2868, 6.3" iPhone 1206x2622, Google Play phone 1080x1920. Only some: DEV=android node tools/make-screenshots.js
+const ALL = { iphone: { w: 440, h: 956, s: 3 }, "iphone63": { w: 402, h: 874, s: 3 }, android: { w: 360, h: 640, s: 3 } };
+const DEV = Object.fromEntries(Object.entries(ALL).filter(([k]) => !process.env.DEV || process.env.DEV.split(',').includes(k)));
 const ymd = d => d.toISOString().slice(0, 10);
 function baseState(upto, partial) {
   const stars = {}, dates = {};

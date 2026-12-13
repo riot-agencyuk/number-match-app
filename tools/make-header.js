@@ -1,4 +1,5 @@
-// Makes the App Store header banner (3840x1646) in store/screenshots: node tools/make-header.js
+// Makes the App Store header banner (3840x1646) and the Google Play feature graphic (1024x500)
+// in store/screenshots: node tools/make-header.js
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path'), D = require('os').tmpdir() + '/tenfold-hdr/'; fs.mkdirSync(D, { recursive: true });
 const ROOT = path.join(__dirname, '..');
@@ -40,5 +41,9 @@ const ROOT = path.join(__dirname, '..');
   const q = await br.newPage({ viewport: { width: 1920, height: 823 }, deviceScaleFactor: 2 });
   await q.goto('file://' + D + 'h.html'); await q.waitForTimeout(500);
   await q.screenshot({ path: ROOT + '/store/screenshots/header-3840x1646.png' });
+  // Google Play feature graphic: same design, 1920x938 scaled to 1024x500
+  const g = await br.newPage({ viewport: { width: 1920, height: 938 }, deviceScaleFactor: 1024 / 1920 });
+  await g.goto('file://' + D + 'h.html'); await g.addStyleTag({ content: 'html,body{height:938px}' }); await g.waitForTimeout(500);
+  await g.screenshot({ path: ROOT + '/store/screenshots/play-feature-1024x500.png' });
   await br.close();
 })();

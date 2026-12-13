@@ -2,7 +2,7 @@ name: Android build
 
 on:
   push:
-    branches: [main, 'claude/**']
+    branches: [master, main, 'claude/**']
   workflow_dispatch:
 
 jobs:

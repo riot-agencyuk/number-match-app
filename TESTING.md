@@ -24,7 +24,7 @@ store upload if you want a different one. It can never change after that.)
    ```
    **Keep this file and its passwords safe. Never commit it.** If you lose it you need Google support to reset it.
 3. In GitHub → repository **Settings → Secrets and variables → Actions**, add:
-   - `ANDROID_KEYSTORE_BASE64` – the keystore as text (`base64 -w0 tenfold-upload.keystore` on Linux/Mac)
+   - `ANDROID_KEYSTORE_BASE64` – the keystore as text (Mac: `base64 -i tenfold-upload.keystore | pbcopy` copies it; Linux: `base64 -w0 tenfold-upload.keystore`)
    - `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` (`tenfold`), `ANDROID_KEY_PASSWORD`
 4. Push any change (or run the workflow from the Actions tab). The run now also produces
    **tenfold-google-play-aab** → `app-release.aab`.

@@ -28,7 +28,7 @@
             android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/file_paths" />
         </provider>
-        <!-- AdMob app id. This is Google's public TEST id: replace it with your own before release. -->
+        <!-- AdMob app id for Tenfold (Android). The iPhone app has its own id in Info.plist. -->
         <meta-data
             android:name="com.google.android.gms.ads.APPLICATION_ID"
             android:value="ca-app-pub-4655660253477641~8332943558"/>
