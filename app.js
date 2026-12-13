@@ -29,7 +29,7 @@
   // A streak day = the daily puzzle finished ON that day (catching up later fills the calendar
   // but doesn't rebuild a streak) or a day covered by a streak freeze.
   // Saved bonus rows: at most BANK_MAX kept, and at most BANK_PER_LEVEL used in any one level, so they help without making levels easy.
-  const BANK_MAX = 5, BANK_PER_LEVEL = 2;
+  const BANK_MAX = 3, BANK_PER_LEVEL = 1, AD_ROWS_PER_LEVEL = 2;
   function addBank(n) { const was = S.bank.adds || 0; S.bank.adds = Math.min(BANK_MAX, was + n); return S.bank.adds - was; }
   const bankUsable = () => S.bank.adds > 0 && (G ? (G.bankUsed || 0) < BANK_PER_LEVEL : true);
   function normalize() {
@@ -59,12 +59,12 @@
   const streak = () => streakInfo().n;
   const MILESTONES = [
     { d: 3, daily: 1, adds: 1, badge: 'Warming up' },
-    { d: 7, daily: 1, adds: 2, freeze: 1, badge: 'Week warrior' },
+    { d: 7, daily: 1, adds: 1, freeze: 1, badge: 'Week warrior' },
     { d: 14, adds: 2, freeze: 1, badge: 'Fortnight flame' },
-    { d: 30, daily: 1, adds: 3, freeze: 2, badge: 'Monthly master' },
-    { d: 60, adds: 3, freeze: 2, badge: 'Unstoppable' },
-    { d: 100, daily: 1, adds: 4, freeze: 3, badge: 'Century club' },
-    { d: 365, daily: 1, adds: 5, freeze: 5, badge: 'Year of numbers' }
+    { d: 30, daily: 1, adds: 2, freeze: 2, badge: 'Monthly master' },
+    { d: 60, adds: 2, freeze: 2, badge: 'Unstoppable' },
+    { d: 100, daily: 1, adds: 3, freeze: 3, badge: 'Century club' },
+    { d: 365, daily: 1, adds: 3, freeze: 5, badge: 'Year of numbers' }
   ];
   const MAX_FREEZES = 5;
   const rewardText = r => [r.daily && '+' + r.daily + ' daily hint' + (r.daily > 1 ? 's' : ''), r.today && '+' + r.today + ' hint' + (r.today > 1 ? 's' : '') + ' today', r.adds && '+' + r.adds + ' extra row' + (r.adds > 1 ? 's' : ''),
@@ -196,7 +196,7 @@
     '<li>World Tour II rules: <b>differences</b> (differ by 3: 2 and 5), <b>times tables</b> (multiply to 12: 3 and 4), <b>multiples</b> (sum is a multiple of 3: 4 and 5) and <b>doubles</b> (3 and 6). Some levels have two rules at once: a pair that fits either one counts.</li>' +
     '<li>They must touch side by side, up/down or diagonally, or have only cleared tiles between them.</li>' +
     '<li>The last number of a row also connects to the first number of the next row.</li>' +
-    '<li>No pairs left? <b>Add rows</b> copies every remaining number to the bottom. If a pair is still hiding, you can use a hint, or add rows anyway (not on <b>hard levels</b>: there you must find every pair first). You only get a few. When they run out, you can use saved <b>bonus rows</b>: you keep up to 5, and can use up to 2 in each level.</li>' +
+    '<li>No pairs left? <b>Add rows</b> copies every remaining number to the bottom. If a pair is still hiding, you can use a hint, or add rows anyway (not on <b>hard levels</b>: there you must find every pair first). You only get a few. When they run out, you can use a saved <b>bonus row</b> (you keep up to 3, and can use 1 in each level), or watch a short video for one more row (up to 2 per level).</li>' +
     '<li><b>Scoring:</b> touching equal twins 1 point, touching rule pairs 2, pairs across cleared tiles 4 or more. Clearing a row is +10, and quick combos multiply your points.</li>' +
     '<li><b>Numbers cleared:</b> when every tile of a number is gone, it’s crossed out and you get a bonus. Each number you clear is worth more than the last: +25, +50, +75 and so on.</li>' +
     '<li><b>Stages:</b> clear every number on the board to reach the next stage. You get bonus points, fresh rows are dealt automatically, and every match in the new stage scores more (×1.25, ×1.5… up to ×2).</li>' +
@@ -479,7 +479,7 @@
     S.saves[G.cfg.id] = {
       cfg: G.cfg, at: Date.now(), cells: b.cells.map(x => [x.v, x.c ? 1 : 0, x.g ? 1 : 0, x.l ? 1 : 0, x.t ? 1 : 0]),
       st: { addsLeft: b.addsLeft, gemsPending: b.gemsPending, gemsGot: b.gemsGot, score: b.score, rowsCleared: b.rowsCleared, pairs: b.pairs, numsCleared: b.numsCleared },
-      hints: G.hints, time: G.time, refills: G.refills, bankUsed: G.bankUsed || 0
+      hints: G.hints, time: G.time, refills: G.refills, bankUsed: G.bankUsed || 0, adRows: G.adRows || 0
     };
     const ids = Object.keys(S.saves).sort((x, y) => S.saves[y].at - S.saves[x].at);
     for (const id of ids.slice(6)) delete S.saves[id];
@@ -573,7 +573,7 @@
       b.cells = resume.cells.map(a => ({ v: a[0], c: !!a[1], g: !!a[2], l: !!a[3], t: !!a[4] }));
       Object.assign(b, resume.st);
       b.rng = T.mulberry32((cfg.seed ^ (resume.st.pairs * 2654435761)) >>> 0);
-      G.hints = resume.hints; G.time = resume.time; G.refills = resume.refills || 0; G.bankUsed = resume.bankUsed || 0; b.numsCleared = resume.st.numsCleared || resume.dc || 0;
+      G.hints = resume.hints; G.time = resume.time; G.refills = resume.refills || 0; G.bankUsed = resume.bankUsed || 0; G.adRows = resume.adRows || 0; b.numsCleared = resume.st.numsCleared || resume.dc || 0;
     } else sprinkle(0);
     const back = cfg.daily ? () => daily(0) : cfg.endless ? home : () => chapter(cfg.chapter);
     G.back = back;
@@ -690,7 +690,7 @@
     if (cb.textContent !== ct) { cb.textContent = ct; cb.classList.toggle('on', !!ct); if (ct) { cb.classList.remove('bump'); void cb.offsetWidth; cb.classList.add('bump'); } }
     const dh = dailyHintsLeft(), ba = !b.addsLeft && bankUsable();
     const noH = !G.hints && !dh, canAd = noH && adsLeft() > 0;
-    $('#hn').textContent = canAd ? '▶' : G.hints + dh; $('#hn').classList.toggle('ad', canAd); $('#an').textContent = ba ? '+' + S.bank.adds : b.addsLeft;
+    $('#hn').textContent = canAd ? '▶' : G.hints + dh; $('#hn').classList.toggle('ad', canAd); $('#an').textContent = ba ? '+' + S.bank.adds : !b.addsLeft && adRowOk() ? '▶' : b.addsLeft;
     $('#hn').classList.toggle('bonus', !G.hints && dh > 0); $('#an').classList.toggle('bonus', ba);
     $('#hint').disabled = (noH && !canAd) || G.over; $('#add').disabled = (!b.addsLeft && !ba) || G.over;
   }
@@ -839,8 +839,8 @@
     const canAdd = b.addsLeft > 0 || bankUsable();
     $('#add').classList.toggle('pulse', stuck && canAdd);
     $('#add').classList.toggle('wait', !stuck);   // rows can only be added once no pairs are left
-    if (stuck && !canAdd) G.cfg.endless ? endEndless() : lose(S.bank.adds > 0 ? 'No moves left. You’ve used the ' + BANK_PER_LEVEL + ' bonus rows allowed in one level.' : 'No moves left and no rows to add.');
-    else if (stuck) toast(b.addsLeft ? 'No moves: add rows' : 'No moves: use a bonus row (' + (BANK_PER_LEVEL - (G.bankUsed || 0)) + ' left this level)');
+    if (stuck && !canAdd) G.cfg.endless ? endEndless() : offerAdRow(() => lose('No moves left and no more rows for this level.'));
+    else if (stuck) toast(b.addsLeft ? 'No moves: add rows' : 'No moves: use a saved bonus row');
   }
 
   function addRows(force) {
@@ -863,7 +863,8 @@
       $('#mx').onclick = closeModal;
       return;
     }
-    if (!G.b.addsLeft && bankUsable()) { S.bank.adds--; G.bankUsed = (G.bankUsed || 0) + 1; G.b.addsLeft++; save(); toast('Bonus row used · ' + (BANK_PER_LEVEL - G.bankUsed) + ' more allowed this level'); }
+    if (!G.b.addsLeft && !bankUsable()) return offerAdRow(() => {});
+    if (!G.b.addsLeft && bankUsable()) { S.bank.adds--; G.bankUsed = (G.bankUsed || 0) + 1; G.b.addsLeft++; save(); toast('Saved bonus row used (' + S.bank.adds + ' left)'); }
     const from = G.b.cells.length;
     if (!G.b.addRows()) return;
     sprinkle(from);
@@ -1064,7 +1065,7 @@
     { id: 'shell', icon: '🐚', name: 'Seashell Hunt', item: 'seashell', hue: '#2a9d8f' },
     { id: 'compass', icon: '🧭', name: 'Compass Quest', item: 'compass', hue: '#6a4c93' }
   ];
-  const EV_GOALS = [{ n: 5, hints: 1 }, { n: 15, freeze: 1 }, { n: 30, adds: 2, hints: 1 }, { n: 50, pts: 250 }, { n: 80, hints: 2 }, { n: 120, adds: 2, hints: 2, trophy: 1 }];
+  const EV_GOALS = [{ n: 5, hints: 1 }, { n: 15, freeze: 1 }, { n: 30, adds: 1, hints: 1 }, { n: 50, pts: 250 }, { n: 80, hints: 2 }, { n: 120, adds: 1, hints: 2, trophy: 1 }];
   const EV_RATE = 0.09;   // share of tiles that carry a collectable
   function eventFor(wk) {
     const idx = Math.round((new Date(wk + 'T12:00:00') - new Date('2026-12-07T12:00:00')) / 6048e5);
@@ -1215,7 +1216,7 @@
   async function buyNoAds(redraw) {
     if (S.noAds) return shopInfo('Ads removed', 'Thanks for supporting Tenfold! Ads are switched off on this device.');
     const st = store();
-    if (!st) return shopInfo('Remove ads', isNative() ? 'The shop isn’t open in this test version yet. Ads only play when you choose to watch one for a hint.' : 'Ads only play when you choose to watch one for a hint. In the iPhone and Android apps, a one-off purchase will give you those rewards without watching ads.');
+    if (!st) return shopInfo('Remove ads', isNative() ? 'The shop isn’t open in this test version yet. Ads only play when you choose to watch one for a hint or an extra row.' : 'Ads only play when you choose to watch one for a hint or an extra row. In the iPhone and Android apps, a one-off purchase will give you those rewards without watching ads.');
     try {
       const P = await st, off = await P.getOfferings(), pk = off.current && off.current.availablePackages[0];
       if (!pk) return shopInfo('Remove ads', 'The shop is unavailable right now. Please try again later.');
@@ -1237,7 +1238,7 @@
   // Ads only play when the player chooses to watch one for a hint. In the phone apps they come from
   // Google AdMob. AD_TESTING = true swaps in Google's test ads (use while developing, never in a release build).
   // In a browser a short sample ad stands in. Players who bought Remove ads get the reward without the ad.
-  const AD_LIMIT = 5;   // ad rewards per day
+  const AD_LIMIT = 10;   // ad rewards per day (hints and extra rows together)
   const AD_TESTING = false;
   const AD_UNIT = AD_TESTING ? { android: 'ca-app-pub-3940256099942544/5224354917', ios: 'ca-app-pub-3940256099942544/1712485313' }
     : { android: 'ca-app-pub-4655660253477641/7738047185', ios: 'ca-app-pub-4655660253477641/3977610627' };
@@ -1262,15 +1263,15 @@
     })();
   }
   function adsLeft() { const d = today(); if (!S.adDay || S.adDay.d !== d) S.adDay = { d, n: 0 }; return Math.max(0, AD_LIMIT - S.adDay.n); }
-  function watchAd(onReward) {
-    if (adsLeft() <= 0) return toast('No more ad rewards today. Come back tomorrow!');
+  function watchAd(onReward, onFail) {
+    if (adsLeft() <= 0) { toast('No more ad rewards today. Come back tomorrow!'); return onFail && onFail(); }
     const done = () => { S.adDay.n++; save(); onReward(); };
     if (S.noAds) { toast('Ad-free reward. Thanks for supporting Tenfold!'); return done(); }
     const A = isNative() && window.Capacitor.Plugins && window.Capacitor.Plugins.AdMob;
-    if (A) return nativeAd(A, done);
-    sampleAd(done);
+    if (A) return nativeAd(A, done, onFail);
+    sampleAd(done, onFail);
   }
-  async function nativeAd(A, done) {
+  async function nativeAd(A, done, onFail) {
     const veil = document.createElement('div'); veil.className = 'adv'; veil.id = 'adv'; veil.innerHTML = '<div class="advin"><b>Loading ad…</b></div>';
     document.body.appendChild(veil);
     let got = false, h = null;
@@ -1284,14 +1285,14 @@
     } catch (e) { toast('Couldn’t load an ad right now. Try again later'); }
     if (h && h.remove) h.remove();
     veil.remove();
-    if (got) done();
+    if (got) done(); else if (onFail) onFail();
   }
   // Browser stand-in for a rewarded video: 5 seconds, skippable without the reward.
-  function sampleAd(done) {
+  function sampleAd(done, onFail) {
     const el = document.createElement('div'); el.className = 'adv'; el.id = 'adv';
     el.innerHTML = '<div class="advin"><button class="mclose" id="advx" aria-label="Close ad">✕</button><small>Sample ad</small>' +
       '<div class="advart">' + GLOBE + '<b>Your ad here</b><span>In the phone apps a short video ad plays here.</span></div>' +
-      '<div class="advbar"><i id="advp"></i></div><p id="advt">Reward in 5s</p><button class="btn" id="advok" disabled>Collect hint</button></div>';
+      '<div class="advbar"><i id="advp"></i></div><p id="advt">Reward in 5s</p><button class="btn" id="advok" disabled>Collect reward</button></div>';
     document.body.appendChild(el);
     let t = 5;
     const iv = setInterval(() => {
@@ -1299,11 +1300,25 @@
       if (t > 0) $('#advt').textContent = 'Reward in ' + t + 's';
       else { clearInterval(iv); $('#advt').textContent = 'Thanks for watching!'; const b = $('#advok'); b.disabled = false; b.focus(); }
     }, 1000);
-    const close = ok => { clearInterval(iv); el.remove(); if (ok) done(); else toast('Ad closed early: no reward'); };
+    const close = ok => { clearInterval(iv); el.remove(); if (ok) done(); else { toast('Ad closed early: no reward'); if (onFail) onFail(); } };
     $('#advx').onclick = () => close(false);
     $('#advok').onclick = () => close(true);
   }
   // One extra hint for the current game, used straight away.
+  // Out of rows (own and saved): offer a video for one more, up to AD_ROWS_PER_LEVEL per level. Otherwise the level is lost.
+  const adRowOk = () => G && !G.cfg.endless && (G.adRows || 0) < AD_ROWS_PER_LEVEL && adsLeft() > 0;
+  function offerAdRow(onNo) {
+    if (!adRowOk()) return onNo();
+    const n = adsLeft(), left = AD_ROWS_PER_LEVEL - (G.adRows || 0);
+    modal('<h2>Out of rows</h2><p>No pairs left and no rows to add. Watch a short video to add one more row and keep going.</p>' +
+      '<div class="stack"><button class="btn" id="adrow">▶ Watch a video for +1 row</button><small class="adleft">' + plural(left, 'video row') + ' left this level · ' + plural(n, 'video') + ' left today</small>' +
+      '<button class="btn alt" id="norow">No thanks</button></div>', () => {});
+    $('#norow').onclick = () => { closeModal(); onNo(); };
+    $('#adrow').onclick = () => { closeModal(); watchAd(() => {
+      if (!G || G.over) return;
+      G.adRows = (G.adRows || 0) + 1; G.b.addsLeft++; saveGame(); toast('+1 row'); beep(1100, .12); hud(); addRows(true);
+    }, () => { if (G && !G.over) offerAdRow(onNo); }); };
+  }
   function adHint() {
     watchAd(() => { if (!G || G.over) return; G.hints++; hud(); toast('💡 +1 hint'); beep(1100, .12); setTimeout(hint, 250); });
   }
@@ -1322,7 +1337,7 @@
     const draw = () => {
       app.innerHTML = '<div class="top"><button class="ib" id="back" aria-label="Back">←</button><h1>Privacy</h1></div>' +
         '<div class="setlist"><p class="pnote"><b>What Tenfold keeps.</b> Your progress, settings and rewards are saved only on this device. There’s no account and no analytics. ' +
-        'Ads only play when you choose to watch one for a hint; in the phone apps they come from Google AdMob, which may use your device’s advertising ID (see the privacy policy). ' +
+        'Ads only play when you choose to watch one for a hint or an extra row; in the phone apps they come from Google AdMob, which may use your device’s advertising ID (see the privacy policy). ' +
         'If you play from a shared link with a leaderboard, your weekly and monthly points are shown to the other players under your profile name. On iPhone, rankings use Apple Game Center: if you’re signed in, your points are sent to Apple and shown next to your Game Center name.</p></div>' +
         '<h2 class="sec">Your choices</h2><div class="setlist">' +
         '<button class="set" id="lbs">Show my points on the leaderboard <span>' + (S.lbOff ? 'Off' : 'On') + '</span></button>' +
