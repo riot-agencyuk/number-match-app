@@ -28,6 +28,10 @@
   // ---------- daily streak & rewards ----------
   // A streak day = the daily puzzle finished ON that day (catching up later fills the calendar
   // but doesn't rebuild a streak) or a day covered by a streak freeze.
+  // Saved bonus rows: at most BANK_MAX kept, and at most BANK_PER_LEVEL used in any one level, so they help without making levels easy.
+  const BANK_MAX = 5, BANK_PER_LEVEL = 2;
+  function addBank(n) { const was = S.bank.adds || 0; S.bank.adds = Math.min(BANK_MAX, was + n); return S.bank.adds - was; }
+  const bankUsable = () => S.bank.adds > 0 && (G ? (G.bankUsed || 0) < BANK_PER_LEVEL : true);
   function normalize() {
     if (!S.ontime) S.ontime = Object.assign({}, S.daily);
     S.frozen = S.frozen || {}; S.claimed = S.claimed || {}; S.badges = S.badges || {};
@@ -38,7 +42,7 @@
       for (const k in S.saves || {}) if (S.saves[k].stale) delete S.saves[k];
       S.expAt = EXP;
     }
-    S.bank = S.bank || { adds: 0 }; delete S.bank.hints; S.bank.h = S.bank.h || 0; S.freezes = S.freezes || 0;
+    S.bank = S.bank || { adds: 0 }; delete S.bank.hints; S.bank.adds = Math.min(S.bank.adds || 0, BANK_MAX); S.bank.h = S.bank.h || 0; S.freezes = S.freezes || 0;
     S.hday = S.hday || { d: '', used: 0, extra: 0 };
   }
   normalize();
@@ -56,11 +60,11 @@
   const MILESTONES = [
     { d: 3, daily: 1, adds: 1, badge: 'Warming up' },
     { d: 7, daily: 1, adds: 2, freeze: 1, badge: 'Week warrior' },
-    { d: 14, adds: 3, freeze: 1, badge: 'Fortnight flame' },
-    { d: 30, daily: 1, adds: 5, freeze: 2, badge: 'Monthly master' },
-    { d: 60, adds: 6, freeze: 2, badge: 'Unstoppable' },
-    { d: 100, daily: 1, adds: 10, freeze: 3, badge: 'Century club' },
-    { d: 365, daily: 1, adds: 25, freeze: 5, badge: 'Year of numbers' }
+    { d: 14, adds: 2, freeze: 1, badge: 'Fortnight flame' },
+    { d: 30, daily: 1, adds: 3, freeze: 2, badge: 'Monthly master' },
+    { d: 60, adds: 3, freeze: 2, badge: 'Unstoppable' },
+    { d: 100, daily: 1, adds: 4, freeze: 3, badge: 'Century club' },
+    { d: 365, daily: 1, adds: 5, freeze: 5, badge: 'Year of numbers' }
   ];
   const MAX_FREEZES = 5;
   const rewardText = r => [r.daily && '+' + r.daily + ' daily hint' + (r.daily > 1 ? 's' : ''), r.today && '+' + r.today + ' hint' + (r.today > 1 ? 's' : '') + ' today', r.adds && '+' + r.adds + ' extra row' + (r.adds > 1 ? 's' : ''),
@@ -88,8 +92,8 @@
       }
     }
     // past 30 days: a freeze and 2 extra rows every 7 days
-    if (n > 30 && (n - 30) % 7 === 0 && !S.claimed['w' + n + '@' + start]) { S.claimed['w' + n + '@' + start] = 1; got.freeze++; got.adds += 2; }
-    hintDay().extra += got.today; S.bank.adds += got.adds;
+    if (n > 30 && (n - 30) % 7 === 0 && !S.claimed['w' + n + '@' + start]) { S.claimed['w' + n + '@' + start] = 1; got.freeze++; got.adds += 1; }
+    hintDay().extra += got.today; addBank(got.adds);
     S.freezes = Math.min(MAX_FREEZES, S.freezes + got.freeze);
     save();
     return { n, got };
@@ -112,7 +116,7 @@
       '<div class="sbody"><b>' + (doneToday ? 'Today done ✓ Come back tomorrow!' : n ? 'Play today to keep your streak!' : 'Finish today’s puzzle to start a streak') + '</b>' +
       (nx ? '<div class="bar"><i style="width:' + pct + '%"></i></div><small>' + (nx.d - n) + ' more day' + (nx.d - n === 1 ? '' : 's') + ' to <b>' + nx.badge + '</b>: ' + rewardText(nx) + '</small>' : '<small>You’ve reached every milestone. Legend!</small>') +
       '</div></section>' +
-      '<div class="bank"><span class="chip">💡 ' + dailyHintsLeft() + ' hints</span><span class="chip">➕ ' + S.bank.adds + ' bonus rows</span><span class="chip">❄ ' + S.freezes + ' freeze' + (S.freezes === 1 ? '' : 's') + '</span></div><div style="height:14px"></div>';
+      '<div class="bank"><span class="chip">💡 ' + dailyHintsLeft() + ' hints</span><span class="chip">➕ ' + S.bank.adds + '/' + BANK_MAX + ' bonus rows</span><span class="chip">❄ ' + S.freezes + ' freeze' + (S.freezes === 1 ? '' : 's') + '</span></div><div style="height:14px"></div>';
   }
   function streakRewards() {
     const n = streak();
@@ -192,7 +196,7 @@
     '<li>World Tour II rules: <b>differences</b> (differ by 3: 2 and 5), <b>times tables</b> (multiply to 12: 3 and 4), <b>multiples</b> (sum is a multiple of 3: 4 and 5) and <b>doubles</b> (3 and 6). Some levels have two rules at once: a pair that fits either one counts.</li>' +
     '<li>They must touch side by side, up/down or diagonally, or have only cleared tiles between them.</li>' +
     '<li>The last number of a row also connects to the first number of the next row.</li>' +
-    '<li>No pairs left? <b>Add rows</b> copies every remaining number to the bottom. If a pair is still hiding, you can use a hint, or add rows anyway (not on <b>hard levels</b>: there you must find every pair first). You only get a few.</li>' +
+    '<li>No pairs left? <b>Add rows</b> copies every remaining number to the bottom. If a pair is still hiding, you can use a hint, or add rows anyway (not on <b>hard levels</b>: there you must find every pair first). You only get a few. When they run out, you can use saved <b>bonus rows</b>: you keep up to 5, and can use up to 2 in each level.</li>' +
     '<li><b>Scoring:</b> touching equal twins 1 point, touching rule pairs 2, pairs across cleared tiles 4 or more. Clearing a row is +10, and quick combos multiply your points.</li>' +
     '<li><b>Numbers cleared:</b> when every tile of a number is gone, it’s crossed out and you get a bonus. Each number you clear is worth more than the last: +25, +50, +75 and so on.</li>' +
     '<li><b>Stages:</b> clear every number on the board to reach the next stage. You get bonus points, fresh rows are dealt automatically, and every match in the new stage scores more (×1.25, ×1.5… up to ×2).</li>' +
@@ -475,7 +479,7 @@
     S.saves[G.cfg.id] = {
       cfg: G.cfg, at: Date.now(), cells: b.cells.map(x => [x.v, x.c ? 1 : 0, x.g ? 1 : 0, x.l ? 1 : 0, x.t ? 1 : 0]),
       st: { addsLeft: b.addsLeft, gemsPending: b.gemsPending, gemsGot: b.gemsGot, score: b.score, rowsCleared: b.rowsCleared, pairs: b.pairs, numsCleared: b.numsCleared },
-      hints: G.hints, time: G.time, refills: G.refills
+      hints: G.hints, time: G.time, refills: G.refills, bankUsed: G.bankUsed || 0
     };
     const ids = Object.keys(S.saves).sort((x, y) => S.saves[y].at - S.saves[x].at);
     for (const id of ids.slice(6)) delete S.saves[id];
@@ -569,7 +573,7 @@
       b.cells = resume.cells.map(a => ({ v: a[0], c: !!a[1], g: !!a[2], l: !!a[3], t: !!a[4] }));
       Object.assign(b, resume.st);
       b.rng = T.mulberry32((cfg.seed ^ (resume.st.pairs * 2654435761)) >>> 0);
-      G.hints = resume.hints; G.time = resume.time; G.refills = resume.refills || 0; b.numsCleared = resume.st.numsCleared || resume.dc || 0;
+      G.hints = resume.hints; G.time = resume.time; G.refills = resume.refills || 0; G.bankUsed = resume.bankUsed || 0; b.numsCleared = resume.st.numsCleared || resume.dc || 0;
     } else sprinkle(0);
     const back = cfg.daily ? () => daily(0) : cfg.endless ? home : () => chapter(cfg.chapter);
     G.back = back;
@@ -684,7 +688,7 @@
     const sg = $('#stg'); if (sg) { sg.textContent = G.refills ? 'Stage ' + (G.refills + 1) : ''; if (bumpKey === 'stage') { sg.classList.remove('bump'); void sg.offsetWidth; sg.classList.add('bump'); } }
     const cb = $('#combo'), ct = G.combo > 1 ? '×' + mult().toFixed(2).replace(/\.?0+$/, '') : '';
     if (cb.textContent !== ct) { cb.textContent = ct; cb.classList.toggle('on', !!ct); if (ct) { cb.classList.remove('bump'); void cb.offsetWidth; cb.classList.add('bump'); } }
-    const dh = dailyHintsLeft(), ba = !b.addsLeft && S.bank.adds > 0;
+    const dh = dailyHintsLeft(), ba = !b.addsLeft && bankUsable();
     const noH = !G.hints && !dh, canAd = noH && adsLeft() > 0;
     $('#hn').textContent = canAd ? '▶' : G.hints + dh; $('#hn').classList.toggle('ad', canAd); $('#an').textContent = ba ? '+' + S.bank.adds : b.addsLeft;
     $('#hn').classList.toggle('bonus', !G.hints && dh > 0); $('#an').classList.toggle('bonus', ba);
@@ -832,11 +836,11 @@
     const b = G.b, g = G.cfg.goals;
     if (g.gems && b.gemsGot + b.gemsOnBoard() + b.gemsPending < g.gems) return lose('Not enough gems left to collect.');
     const stuck = !b.findMoves(1).length;
-    const canAdd = b.addsLeft > 0 || S.bank.adds > 0;
+    const canAdd = b.addsLeft > 0 || bankUsable();
     $('#add').classList.toggle('pulse', stuck && canAdd);
     $('#add').classList.toggle('wait', !stuck);   // rows can only be added once no pairs are left
-    if (stuck && !canAdd) G.cfg.endless ? endEndless() : lose('No moves left and no rows to add.');
-    else if (stuck) toast(b.addsLeft ? 'No moves: add rows' : 'No moves: use a bonus row');
+    if (stuck && !canAdd) G.cfg.endless ? endEndless() : lose(S.bank.adds > 0 ? 'No moves left. You’ve used the ' + BANK_PER_LEVEL + ' bonus rows allowed in one level.' : 'No moves left and no rows to add.');
+    else if (stuck) toast(b.addsLeft ? 'No moves: add rows' : 'No moves: use a bonus row (' + (BANK_PER_LEVEL - (G.bankUsed || 0)) + ' left this level)');
   }
 
   function addRows(force) {
@@ -859,7 +863,7 @@
       $('#mx').onclick = closeModal;
       return;
     }
-    if (!G.b.addsLeft && S.bank.adds > 0) { S.bank.adds--; G.b.addsLeft++; save(); toast('Bonus row used'); }
+    if (!G.b.addsLeft && bankUsable()) { S.bank.adds--; G.bankUsed = (G.bankUsed || 0) + 1; G.b.addsLeft++; save(); toast('Bonus row used · ' + (BANK_PER_LEVEL - G.bankUsed) + ' more allowed this level'); }
     const from = G.b.cells.length;
     if (!G.b.addRows()) return;
     sprinkle(from);
@@ -911,7 +915,7 @@
     else {
       const old = S.stars[cfg.id] || 0;
       if (stars > old) earned = old ? Math.round(b.score / 2) : b.score;   // new clears and better stars score points
-      if (cfg.hard && !old) { earned *= 2; S.bank.adds++; giveHints(1); streakMsg = '<div class="reward hardwin">🔥 <b>Hard level beaten!</b><br>Double points, +1 bonus row and +1 hint</div>'; }
+      if (cfg.hard && !old) { earned *= 2; const gotRow = addBank(1); giveHints(1); streakMsg = '<div class="reward hardwin">🔥 <b>Hard level beaten!</b><br>Double points, ' + (gotRow ? '+1 bonus row' : 'bonus rows full (' + BANK_MAX + ')') + ' and +1 hint</div>'; }
       S.stars[cfg.id] = Math.max(old, stars);
       if (S.fails) delete S.fails[cfg.id];
       if (cfg.level < NLV - 1) next = [cfg.chapter, cfg.level + 1];
@@ -1089,7 +1093,7 @@
     let k;
     while ((k = EV_GOALS[S.ev.got]) && S.ev.n >= k.n) {
       S.ev.got++;
-      if (k.adds) S.bank.adds += k.adds;
+      if (k.adds) addBank(k.adds);
       if (k.hints) giveHints(k.hints);
       if (k.freeze) S.freezes = Math.min(MAX_FREEZES, S.freezes + k.freeze);
       if (k.pts) award(k.pts);
