@@ -1280,15 +1280,20 @@
   async function nativeAd(A, done, onFail) {
     const veil = document.createElement('div'); veil.className = 'adv'; veil.id = 'adv'; veil.innerHTML = '<div class="advin"><b>Loading ad…</b></div>';
     document.body.appendChild(veil);
-    let got = false, h = null;
+    let got = false, h = null, loaded = false;
     try {
       await adsConsent();
       h = await A.addListener('onRewardedVideoAdReward', () => { got = true; });
       const platform = window.Capacitor.getPlatform() === 'ios' ? 'ios' : 'android';
       await A.prepareRewardVideoAd({ adId: AD_UNIT[platform], isTesting: AD_TESTING, npa: !S.adsPersonal });
+      loaded = true;
       const r = await A.showRewardVideoAd();
       if (r && r.amount) got = true;
-    } catch (e) { toast('Couldn’t load an ad right now. Try again later'); }
+    } catch (e) {
+      // No ad to show (common for new apps, offline, or no fill): don't punish the player, give the reward anyway.
+      if (!loaded) { got = true; toast('No ad available right now, so this one’s on us!'); }
+      else toast('Couldn’t play the ad. Try again later');
+    }
     S.adVideoAt = Date.now(); save();
     if (h && h.remove) h.remove();
     veil.remove();
