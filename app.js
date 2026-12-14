@@ -225,9 +225,10 @@
         '<h2 class="sec">Events & awards</h2><div class="setlist">' +
         '<button class="set" id="evt"><em class="si">' + e.icon + '</em>Events <span>' + e.name + ' · ' + S.ev.n + ' ›</span></button>' +
         '<button class="set" id="awd"><em class="si">🏅</em>Awards <span>' + L.filter(a => a.done).length + '/' + L.length + ' ›</span></button></div>' +
-        '<h2 class="sec">Shop</h2><div class="setlist">' +
+        // Shop only shows once a real store is set up (STORE_KEY) or the player already owns Remove ads
+        (store() || S.noAds ? '<h2 class="sec">Shop</h2><div class="setlist">' +
         '<button class="set" id="ads"><em class="si">🚫</em>Remove ads <span>' + (S.noAds ? 'Purchased ✓' : '›') + '</span></button>' +
-        '<button class="set" id="rsp"><em class="si">↺</em>Restore purchases <span>›</span></button></div>' +
+        '<button class="set" id="rsp"><em class="si">↺</em>Restore purchases <span>›</span></button></div>' : '') +
         '<h2 class="sec">Privacy</h2><div class="setlist">' +
         '<button class="set" id="prv"><em class="si">🔒</em>Privacy rights <span>›</span></button></div>' +
         '<p class="lbsub" style="text-align:center">Tenfold World Tour · progress is saved on this device</p>';
@@ -237,8 +238,7 @@
       $('#hlp').onclick = () => help();
       $('#evt').onclick = () => eventsPage(settings);
       $('#awd').onclick = () => awardsPage(settings);
-      $('#ads').onclick = () => buyNoAds(draw);
-      $('#rsp').onclick = () => restorePurchases(draw);
+      if ($('#ads')) { $('#ads').onclick = () => buyNoAds(draw); $('#rsp').onclick = () => restorePurchases(draw); }
       $('#prv').onclick = () => privacyPage(settings);
     };
     draw();
@@ -1505,7 +1505,7 @@
     $('#back').onclick = me; if (!GC) { $('#tw').onclick = () => leaderboard('wk'); $('#tm').onclick = () => leaderboard('mo'); }
     const box = $('#lb');
     if (GC) return gcBox(box);
-    if (!DB) { box.innerHTML = '<li class="lbmsg">' + (NATIVE ? 'Online leaderboards are coming soon. Your points are being counted.' : 'The shared leaderboard works when the game is opened on Claude while signed in. Your points still count here.') + '</li>'; return; }
+    if (!DB) { box.innerHTML = '<li class="lbmsg">' + (NATIVE ? 'Your points this ' + (tab === 'wk' ? 'week' : 'month') + ': <b>' + mine + '</b>. Win levels and finish daily puzzles to raise them.' : 'The shared leaderboard works when the game is opened on Claude while signed in. Your points still count here.') + '</li>'; return; }
     const key = tab === 'wk' ? 'wk' : 'mo', pts = tab === 'wk' ? 'wp' : 'mp', want = tab === 'wk' ? p.wk : p.mo;
     const timer = setTimeout(() => { box.innerHTML = '<li class="lbmsg">Can’t reach the leaderboard right now.</li>'; }, 10000);
     try {
