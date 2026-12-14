@@ -670,7 +670,7 @@
   function hud(bumpKey) {
     const b = G.b, g = G.cfg.goals, ch = [];
     const plain = b.rules.length === 1 && b.rules[0].t === 'sum' && b.rules[0].n === 10;   // the usual rule needs no badge
-    if (!plain) ch.push('<span class="chip tgt">' + T.rulesLabel(b.rules) + '</span>');
+    if (!plain) ch.push('<div class="rulerow"><span class="chip tgt">' + T.rulesLabel(b.rules) + '</span></div>');   // own centred row
     const gl = !G.cfg.endless && (g.gems || g.score || g.clear || g.nums || g.rows);
     if (gl) ch.push('<span class="glabel">🎯 Goal</span>');
     if (g.gems) ch.push('<span class="chip goal' + (b.gemsGot >= g.gems ? ' done' : '') + (bumpKey === 'gems' ? ' bump' : '') + '">' + GEM + Math.min(b.gemsGot, g.gems) + '/' + g.gems + ' gems</span>');
